@@ -55,7 +55,7 @@ def recent_window(today):
     return monday - timedelta(weeks=8), monday - timedelta(days=1)
 
 
-def fetch_requests(start, end):
+def fetch_requests(start, end, fields=tuple(FIELDS)):
     """Fetch a bounded creation cohort, checking the expected raw row count."""
     if start < FIRST_DAY or not 1 <= (end - start).days + 1 <= MAX_DAYS:
         raise ValueError(f"Choose 1–{MAX_DAYS} days starting on or after {FIRST_DAY}.")
@@ -80,7 +80,7 @@ def fetch_requests(start, end):
         records = []
         for offset in range(0, expected, PAGE_SIZE):
             records.extend(query(**{
-                "$select": f":id AS source_row_id,{','.join(FIELDS)}",
+                "$select": f":id AS source_row_id,{','.join(fields)}",
                 "$order": ":id ASC",
                 "$limit": PAGE_SIZE,
                 "$offset": offset,

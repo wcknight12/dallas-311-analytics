@@ -123,7 +123,7 @@ def show_location(summary, selected_type, boundary_note, load_hex):
         st.caption(boundary_note)
     else:
         total, mapped = int(summary[REQUESTS].sum()), int(summary[MAPPED].sum())
-        st.caption(f"{mapped:,} of {total:,} requests have usable coordinates ({mapped / total:.1%}). "
+        st.caption(f"{mapped:,} of {total:,} requests have usable coordinates ({mapped / total:.2%}). "
                    f"Hexagons use an approximate 700 m radius and display counts of {BIN_MINIMUM} or more.")
         cells = load_hex(selected_type)
         if cells.empty:

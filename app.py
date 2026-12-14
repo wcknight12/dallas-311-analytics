@@ -10,7 +10,7 @@ import requests
 import streamlit as st
 
 from analytics import (
-    FIRST_DAY, MAX_DAYS, SOURCE, breakdown, dallas_now, fetch_requests,
+    FIELDS, FIRST_DAY, MAX_DAYS, SOURCE, breakdown, dallas_now, fetch_requests,
     metrics, operational_scope, prepare, recent_window, weekly_volume,
 )
 from demo import DEMO_AS_OF, DEMO_END, DEMO_START, demo_requests
@@ -44,8 +44,8 @@ st.markdown("""
 
 
 @st.cache_data(ttl=3600, max_entries=12, show_spinner=False)
-def load_live(start, end):
-    return fetch_requests(start, end)
+def load_live(start, end, fields):
+    return fetch_requests(start, end, fields)
 
 
 @st.cache_data(show_spinner=False)
@@ -61,7 +61,7 @@ def load_hotspot_history(as_of_date):
     records = []
     while start <= end:
         until = min(end, start + timedelta(days=MAX_DAYS - 1))
-        batch, as_of = load_live(start, until)
+        batch, as_of = load_live(start, until, tuple(FIELDS))
         records.extend(batch)
         start = until + timedelta(days=1)
     frame, _ = prepare(records, as_of)
@@ -186,13 +186,13 @@ if mode == "Dallas OpenData":
         st.stop()
     try:
         with st.spinner("Loading Dallas OpenData…"):
-            records, as_of = load_live(start, end)
+            records, as_of = load_live(start, end, tuple(FIELDS))
         frame, quality = prepare(records, as_of)
     except (requests.RequestException, ValueError, KeyError, IndexError, TypeError):
         st.warning("Dallas OpenData could not load this window. The verified case study is available offline.")
         retry_button, study_button, demo_button = st.columns(3)
         if retry_button.button("Retry Dallas OpenData"):
-            load_live.clear(start, end)
+            load_live.clear(start, end, tuple(FIELDS))
             st.rerun()
         study_button.button("Open verified case study",
                             on_click=lambda: st.session_state.update(data_source="Verified case study"))
