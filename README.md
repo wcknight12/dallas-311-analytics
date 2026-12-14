@@ -1,6 +1,6 @@
 # Dallas 311 Service Request Explorer
 
-[Open the live Streamlit dashboard and verified case study](https://dallas-311-analytics-vkcrjtfmvxjoi9wsmbv7g9.streamlit.app/?view=case-study)
+[Open the live Streamlit dashboard and verified case study](https://dallas-311-analytics-vkcrjtfmvxjoi9wsmbv7g9.streamlit.app/?view=case-study) · [Open geography and service performance](https://dallas-311-analytics-vkcrjtfmvxjoi9wsmbv7g9.streamlit.app/?view=case-study&section=geography)
 
 An independent analytics portfolio project by Chris Knight. It uses Dallas 311 service requests to answer three operational questions.
 
@@ -9,6 +9,7 @@ An independent analytics portfolio project by Chris Knight. It uses Dallas 311 s
 | What are residents reporting, and where? | Weekly intake, leading request types, counts by council district | Identify where to investigate a change in demand |
 | How long do requests take to close? | Median, 90th percentile, and share closed by the published due date | Look for a long tail and check due-date coverage before comparing teams |
 | Which work needs follow-up? | Open age bands and overdue counts by request type | Choose a queue to review with its owning department |
+| Where do demand and follow-up needs differ? | District heatmap, district map, location clusters, and fixed 30-day metrics | Compare the same request type across districts and separate persistent demand from aged open work |
 
 ## Run the app
 
@@ -40,6 +41,12 @@ The City export contained **62,260 eligible requests** created from **September 
 | **Complaint/Compliment** accounted for 224 of the cohort’s 463 overdue open requests, about 48%. | Have the queue owner review the 224 cases and verify whether the open statuses and published deadlines reflect the current workflow. |
 | Median closure was **1.2 days** and the 90th percentile was **12.5 days**. **93.3%** closed on time among the 42,949 cases with usable closure and due timestamps. | Review the longest-running cases by request type. Compare rates with their denominators, since only about 75% of cases with a valid closure duration had a usable due date. |
 
+### Geographic case study
+
+**Districts 2 and 4** ranked in the top two for Code Concern intake in each complete month from August through November 2026. **District 11** led aged open work for Code Concern in the separate eight-week creation cohort, with **118** still open at least 30 days after creation, versus **68** in District 4. District 11 closed **519 of 709** eligible Code Concern requests within 30 days (**73.2%**), versus **1,584 of 1,712** (**92.5%**) in District 4. Ask the department to compare case mix and workflow before treating the difference as a performance gap. District 11 had usable due dates for **0 of its 132** open Code Concern requests, making age and the fixed observation metric especially useful in this comparison.
+
+The geography tab shows request type by district as counts or shares of district intake. The council map uses [City of Dallas boundaries effective May 6, 2023](https://gis.dallascityhall.com/arcgis/rest/services/Basemap/CouncilAreas/MapServer/0). Location clusters use approximately 700 m hexagons and a minimum of 10 requests per visible cell. The City snapshot includes **62,250 of 62,260** requests with usable Dallas-area coordinates. This is a coordinate coverage check using a local bounding box. Published figures and downloads use geographic aggregates. The case-study tables and monthly counts are available in [geography_case.json](geography_case.json).
+
 ### Example walkthrough using fictional data
 
 In the supplied eight-week demo, **3,679** requests qualified for analysis. Missed garbage collection led intake with **977** requests. Illegal dumping had the largest overdue open count, **56 of 188** across the demo. This puts missed collection on the demand review and illegal dumping on the follow-up list.
@@ -54,6 +61,7 @@ These figures come from the reproducible fictional demo. Switch to **Dallas Open
 .\.venv\Scripts\python.exe report.py --demo
 .\.venv\Scripts\python.exe report.py --start 2025-10-06 --end 2025-11-30 --out analysis_output/live_oct_nov_2025
 .\.venv\Scripts\python.exe report.py --csv "C:\path\to\dallas_311_export.csv" --start 2026-09-28 --end 2026-11-22 --as-of 2026-12-14T08:39:58 --out analysis_output/case_study
+.\.venv\Scripts\python.exe report.py --csv "C:\path\to\dallas_311_export.csv" --start 2026-09-28 --end 2026-11-22 --as-of 2026-12-14T08:39:58 --geography-snapshot --out analysis_output/geography_case
 ```
 
 The report writes a JSON brief with the cohort, extraction timestamp, metrics, and validation counts. It also exports weekly intake and grouped CSVs for department, request type, and council district, plus a combined `snapshot.json` in the same format as the published case study. Each live run reflects request statuses observed during extraction. A multi-batch report can span multiple API reads. To reproduce the published snapshot exactly, use the same December 14, 2026 export. A newer City export can reflect later case activity or corrections.
@@ -67,11 +75,15 @@ The report writes a JSON brief with the cohort, extraction timestamp, metrics, a
 | Overdue open | Open request with a published due timestamp at or after creation and earlier than the extraction timestamp. |
 | Time to close | Elapsed calendar days for records with exact `Closed` status and a closure time between creation and extraction. |
 | On-time closure | Closures at or before the published due timestamp divided by closures with valid creation, closure, and due timestamps. |
+| 30-day closure | Requests with a valid closure within 30 days, divided by eligible intake that had at least 30 days to close by the snapshot. Open, canceled and unmapped requests remain in the denominator. |
+| Open 30+ days | Requests in the selected creation cohort still in an active status and aged at least 30 days at the snapshot. |
+| Open due-date coverage | Open requests with usable due dates divided by all open requests in the selected cohort. |
+| Persistent district hotspot | District that ranks in the top two of 14 for positive request volume in at least three of the four complete months before the snapshot. Ties count. The live analysis uses the same department, district and request type filters and its own four-month window. |
 
 For repeat service request numbers, the most recent update wins; equal timestamps use the last row in source order. Unmapped statuses count toward eligible intake and are surfaced in **Data quality**. The export reports sample sizes alongside rates and percentiles. Read recent closure cohorts with care because open cases have had less time to close. District comparisons reflect reporting activity and are affected by reporting behavior and missing district values. The app uses the published due timestamps as supplied, and reports descriptive performance for this dataset.
 
 ## Source and deployment
 
-The source is [City of Dallas OpenData · 311 Service Requests October 1, 2020 to Present](https://www.dallasopendata.com/Services/311-Service-Requests-October-1-2020-to-Present/d7e7-envw/about_data), maintained by 311 Customer Service. The live pull uses the [Socrata API](https://www.dallasopendata.com/resource/d7e7-envw.json). Request numbers are used for validation and deduplication. The dashboard and downloads display aggregates. The app does not collect addresses, exact coordinates, or free-text notes.
+The source is [City of Dallas OpenData · 311 Service Requests October 1, 2020 to Present](https://www.dallasopendata.com/Services/311-Service-Requests-October-1-2020-to-Present/d7e7-envw/about_data), maintained by 311 Customer Service. The live pull uses the [Socrata API](https://www.dallasopendata.com/resource/d7e7-envw.json). Request numbers are used for validation and deduplication, and published coordinates are used server-side to build hexagon counts. The dashboard and downloads display aggregates. Street address and free-text fields are excluded from ingestion.
 
 For [Streamlit Community Cloud deployment](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app), select the GitHub repository and branch, set the entry point to `app.py`, and select Python 3.12 or newer. To find the methodology after deployment, open **Data quality** in the app.

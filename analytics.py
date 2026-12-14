@@ -24,6 +24,7 @@ FIELDS = {
     "service_request_type": "service_type",
     "city_council_district": "district",
     "status": "status",
+    "lat_location": "location",
 }
 CSV_FIELDS = {
     "Service Request Number": "service_request_number",
@@ -35,6 +36,7 @@ CSV_FIELDS = {
     "Service Request Type": "service_request_type",
     "City Council District": "city_council_district",
     "Status": "status",
+    "Lat_Long Location": "lat_location",
 }
 OPEN_STATUSES = {"new", "open", "in progress", "escalated", "assigned", "reopened", "pending", "on hold"}
 OTHER_TERMINAL = {"closed (transferred)", "canceled", "cancelled", "transferred"}
@@ -91,10 +93,11 @@ def fetch_requests(start, end):
 def read_export(path, start, end):
     """Stream a portal CSV and keep only allowlisted fields in the selected cohort."""
     header = set(pd.read_csv(path, nrows=0, encoding="utf-8-sig").columns)
-    portal_export = set(CSV_FIELDS).issubset(header)
+    portal_export = "Service Request Number" in header
     aliases = CSV_FIELDS if portal_export else {name: name for name in FIELDS}
-    if not set(aliases).issubset(header):
+    if not {column for column, field in aliases.items() if field != "lat_location"}.issubset(header):
         raise ValueError("CSV must contain the analysis fields from the Dallas 311 portal.")
+    aliases = {column: field for column, field in aliases.items() if column in header}
     lower = pd.Timestamp(start)
     upper = pd.Timestamp(end) + pd.Timedelta(days=1)
     batches = []

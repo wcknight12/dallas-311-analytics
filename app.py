@@ -1,6 +1,7 @@
 """Explore Dallas 311 demand, closure times, and open work."""
 
 import json
+from datetime import timedelta
 from pathlib import Path
 
 import altair as alt
@@ -13,6 +14,10 @@ from analytics import (
     metrics, operational_scope, prepare, recent_window, weekly_volume,
 )
 from demo import DEMO_AS_OF, DEMO_END, DEMO_START, demo_requests
+from geography import (
+    add_geography, district_labels, district_summary, hex_counts, last_complete_months, monthly_district_counts,
+)
+from geography_view import ALL_TYPES, render_case_geography, render_geography
 
 st.set_page_config(page_title="Dallas 311 | Service Request Explorer", layout="wide", page_icon="📊")
 
@@ -46,6 +51,21 @@ def load_live(start, end):
 @st.cache_data(show_spinner=False)
 def load_demo():
     return prepare(demo_requests(), DEMO_AS_OF)
+
+
+@st.cache_data(ttl=3600, max_entries=4, show_spinner=False)
+def load_hotspot_history(as_of_date):
+    months = last_complete_months(as_of_date)
+    start = months[0].start_time.date()
+    end = months[-1].end_time.date()
+    records = []
+    while start <= end:
+        until = min(end, start + timedelta(days=MAX_DAYS - 1))
+        batch, as_of = load_live(start, until)
+        records.extend(batch)
+        start = until + timedelta(days=1)
+    frame, _ = prepare(records, as_of)
+    return operational_scope(frame), months
 
 
 def format_days(value):
@@ -137,7 +157,20 @@ mode = st.sidebar.radio("Data source", ["Dallas OpenData", "Verified case study"
                         index={"case-study": 1, "demo": 2}.get(st.query_params.get("view"), 0),
                         key="data_source")
 if mode == "Verified case study":
-    render_case_study()
+    overview, geography_tab = st.tabs(["Case study", "Geography & service performance"],
+                                      default="Geography & service performance"
+                                      if st.query_params.get("section") == "geography" else "Case study",
+                                      on_change="rerun")
+    if overview.open:
+        with overview:
+            render_case_study()
+    if geography_tab.open:
+        with geography_tab:
+            summary = read_case_study()["summary"]
+            st.caption(f"Verified City export · Created {summary['creation_start']} to "
+                       f"{summary['creation_end_inclusive']} · Status as of "
+                       f"{summary['extraction_completed_dallas_time'][:10]} Dallas time")
+            render_case_geography(summary["creation_start"])
     st.stop()
 
 today = dallas_now().date()
@@ -202,7 +235,30 @@ kpis[4].metric("On-time closure", format_rate(stats["On-time closure rate"]),
 if filtered.empty:
     st.info("No eligible requests match these dates and filters. Expand the date range or clear a filter.")
 
-demand, performance, follow_up, quality_tab = st.tabs(["Demand", "Closure performance", "Open work", "Data quality"])
+demand, performance, follow_up, quality_tab, geography_tab = st.tabs(
+    ["Demand", "Closure performance", "Open work", "Data quality", "Geography & service performance"],
+    default="Geography & service performance" if st.query_params.get("section") == "geography" else "Demand",
+    on_change="rerun",
+)
+
+if geography_tab.open:
+    with geography_tab:
+        geo = add_geography(filtered, as_of)
+
+        def load_selection_hex(service_type):
+            points = geo if service_type == ALL_TYPES else geo.loc[geo["service_type"].eq(service_type)]
+            return hex_counts(points)
+
+        def load_filtered_hotspots():
+            history, months = load_hotspot_history(as_of.date())
+            for column, selected in filters.items():
+                if selected:
+                    history = history.loc[history[column].isin(selected)]
+            history = history.assign(district=district_labels(history["district"]))
+            return monthly_district_counts(history, months), months
+
+        render_geography(district_summary(geo), start, load_selection_hex,
+                         load_filtered_hotspots if mode == "Dallas OpenData" else None)
 
 with demand:
     st.subheader("Weekly intake")
