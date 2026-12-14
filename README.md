@@ -1,5 +1,7 @@
 # Dallas 311 Service Request Explorer
 
+[Open the live Streamlit dashboard and verified case study](https://dallas-311-analytics-vkcrjtfmvxjoi9wsmbv7g9.streamlit.app/?view=case-study)
+
 An independent analytics portfolio project by Chris Knight. It uses Dallas 311 service requests to answer three operational questions.
 
 | Question | Dashboard view | Decision |
